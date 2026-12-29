@@ -58,6 +58,12 @@ end
     d = flow_diagram(states, moves; cards=[(title="infection", formula=[raw"λ α ~ $\lambda\alpha$"], lines=["β ~ prior"])])
     @test occursin(raw"{$\lambda\alpha$}", tikz(d)) && occursin("λ α", svg(d)) && !occursin("lambda", svg(d))
     @test occursin("setmainfont{Arial}", tikz(d; standalone=true, font="Arial"))
+    # on arcs and the shared arrow, where label and detail share a line
+    m = [(from=:S, to=:E, label="infection"), (from=:E, to=:S, label="back_1", detail=raw"1/m ~ $1/m$"),
+         (from=:S, to=:D, label="death", detail=raw"1 - s ~ $1-s$"), (from=:E, to=:D, label="death", detail=raw"1 - s ~ $1-s$")]
+    d = flow_diagram([:S => "S", :E => "E", :D => "D"], m; sink=:D)
+    @test occursin(raw"back\_1 $1/m$}", tikz(d)) && occursin(raw"death: $1-s$}", tikz(d))
+    @test occursin(">back_1 1/m<", svg(d)) && occursin(">death: 1 - s<", svg(d))
     @test_throws ArgumentError save_typeset("x.gif", d)
     if Sys.which("xelatex") !== nothing && Sys.which("pdftocairo") !== nothing
         mktempdir() do dir

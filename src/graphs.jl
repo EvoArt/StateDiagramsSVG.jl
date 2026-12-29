@@ -168,12 +168,20 @@ function _arcs!(d, edges, levels, span, left, cardw, y, dir, colour)
                  "Q$x2 $far $x2 $(far - r * dir) V$(y + 13dir)";
               stroke=colour(e.a), width=3, dash=e.dashed ? "9 9" : nothing)
         _head!(d, x2, y + 5dir, 0, -dir; color=colour(e.a))
-        plain = _plain(e.label) * (isempty(e.detail) ? "" : " " * _plain(e.detail))
-        w = _textwidth(plain, 15; bold=true) + 12
+        label = _joined(e.label, " ", e.detail)
+        w = _textwidth(_plain(label), 15; bold=true) + 12
         mid = (x1 + x2) / 2
         rect!(d, mid - w / 2, far - 10, w, 20; fill="white")
-        _model_text!(d, mid, far, isempty(e.detail) ? e.label : plain; size=15, color=_INK, bold=true, anchor=:middle)
+        _model_text!(d, mid, far, label; size=15, color=_INK, bold=true, anchor=:middle)
     end
+end
+
+# A label and its detail on one line, in TeX too if either has a TeX form.
+function _joined(label, sep, detail)
+    isempty(detail) && return label
+    (a, ta), (b, tb) = _label(label), _label(detail)
+    ta === tb === nothing && return a * sep * b
+    a * sep * b * " ~ " * something(ta, _texescape(a)) * sep * something(tb, _texescape(b))
 end
 
 function _bus!(d, edges, ids, place, left, cardw, base, bus)
@@ -190,8 +198,7 @@ function _bus!(d, edges, ids, place, left, cardw, base, bus)
     _head!(d, target, base + 5, 0, -1; color=colour)
     kinds = unique((e.label, e.detail) for e in edges)
     label = if length(kinds) == 1
-        l, t = kinds[1]
-        isempty(t) ? l : _plain(l) * ": " * _plain(t)
+        _joined(kinds[1][1], ": ", kinds[1][2])
     else
         join(["$(ids[e.a]): $(_plain(e.label))" for e in edges], ", ")
     end
