@@ -50,6 +50,24 @@ end
     @test StateDiagramsSVG._wrap("  aa bb", 80) == ["  aa bb"]
     @test all(l -> length(l) <= 60, StateDiagramsSVG._wrap(long, 60)) && !endswith(svg(d), "…")
     @test join(strip.(StateDiagramsSVG._wrap(long, 60)), " ") == strip(long)
+    # a card's TeX form needs a `$`
+    L = StateDiagramsSVG._card_label
+    @test L("β ~ Exponential(1)") == ("β ~ Exponential(1)", nothing)
+    @test L(raw"λ α ~ $\lambda\alpha$") == ("λ α", raw"$\lambda\alpha$")
+    @test L(raw"β ~ Exp(1) ~ $\beta \sim$ Exp, $a ~ b$") == ("β ~ Exp(1)", raw"$\beta \sim$ Exp, $a ~ b$")
+    d = flow_diagram(states, moves; cards=[(title="infection", formula=[raw"λ α ~ $\lambda\alpha$"], lines=["β ~ prior"])])
+    @test occursin(raw"{$\lambda\alpha$}", tikz(d)) && occursin("λ α", svg(d)) && !occursin("lambda", svg(d))
+    @test occursin("setmainfont{Arial}", tikz(d; standalone=true, font="Arial"))
+    @test_throws ArgumentError save_typeset("x.gif", d)
+    if Sys.which("xelatex") !== nothing && Sys.which("pdftocairo") !== nothing
+        mktempdir() do dir
+            for f in ("d.pdf", "d.svg", "d.png")
+                @test filesize(save_typeset(joinpath(dir, f), flow_diagram(states, moves))) > 1000
+            end
+            broken = flow_diagram(states, moves; cards=[(title="x", lines=[raw"a ~ $\nosuchmacro$"])])
+            @test_throws ErrorException save_typeset(joinpath(dir, "b.pdf"), broken)
+        end
+    end
     d = flow_diagram(states, moves; sink=:D, title="SEID", cards=[(title="infection", lines=["β < 1"])])
     s = svg(d)
     for word in ("Susceptible", "progression", "recovery", "fast", "stay", "β &lt; 1")

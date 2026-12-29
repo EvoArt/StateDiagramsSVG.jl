@@ -41,6 +41,10 @@ Each of `cards` is a NamedTuple `(title, lines)`, optionally with `note`, drawn 
 below the states. With `formula`, a vector of lines, the cards take the full width: formulas on
 the left, wrapped if they are long and indented as they are given, and `lines` on the right.
 
+Labels, details and the lines of cards can carry a TeX form after ` ~ `, as in
+[`state_diagram`](@ref). In a card it counts as one only if it has a `\$` in it, so that
+`"β ~ Exponential(1)"` is left alone. [`save_typeset`](@ref) typesets it.
+
 ```julia
 flow_diagram([:S => "Susceptible", :I => "Infectious"],
              [(from=:S, to=:I, label="infection"), (from=:I, to=:S, label="recovery")])
@@ -200,24 +204,38 @@ function _card!(d, x, y, w, h, card, i)
     note = string(_getkey(card, :note, ""))
     isempty(note) || text!(d, x + w - 18, y + 25, note; size=14, color=_MUTED, anchor=:end)
     formula = _getkey(card, :formula, ())
-    for (j, l) in enumerate(formula)
+    for (j, raw) in enumerate(formula)
+        l, latex = _card_label(raw)
         indent = length(l) - length(lstrip(l))
-        text!(d, x + 18 + 5indent, y + 31 + 23j, lstrip(l); size=15, color=_INK)
+        text!(d, x + 18 + 5indent, y + 31 + 23j, lstrip(l); latex, size=15, color=_INK)
     end
     at = isempty(formula) ? 18.0 : _FORMULA_SHARE * w
     isempty(formula) || isempty(card.lines) ||
         line!(d, x + at - 14, y + 44, x + at - 14, y + h - 16; stroke=_RULE, width=1.5)
     room = floor(Int, (w - at - 18) / (0.5 * 15))
-    for (j, l) in enumerate(card.lines)
-        text!(d, x + at, y + 31 + 23j, _clip(string(l), room); size=15, color=isempty(formula) ? _INK : _MUTED)
+    for (j, raw) in enumerate(card.lines)
+        l, latex = _card_label(raw)
+        text!(d, x + at, y + 31 + 23j, _clip(l, room); latex, size=15, color=isempty(formula) ? _INK : _MUTED)
     end
+end
+
+# A card's line with its TeX form, if it has one: `plain ~ TeX`, where the TeX has a `$`.
+# Without one the ` ~ ` stays, as in "β ~ Exponential(1)".
+function _card_label(raw)
+    raw = string(raw)
+    dollar = findfirst('$', raw)
+    dollar === nothing && return raw, nothing
+    at = findlast(" ~ ", raw[1:prevind(raw, dollar)] * " ")
+    at === nothing && return raw, nothing
+    String(rstrip(raw[1:prevind(raw, first(at))])), String(strip(raw[last(at):end]))
 end
 
 const _FORMULA_SHARE = 0.6
 # The same card with its formula broken into lines that fit.
 function _wide_card(c, w)
-    room = floor(Int, (_FORMULA_SHARE * w - 36) / (0.5 * 15))
-    formula = reduce(vcat, [_wrap(string(l), room) for l in _getkey(c, :formula, ())]; init=String[])
+    room = floor(Int, ((isempty(c.lines) ? 1.0 : _FORMULA_SHARE) * w - 36) / (0.5 * 15))
+    formula = reduce(vcat, [_card_label(l)[2] === nothing ? _wrap(string(l), room) : [string(l)]
+                            for l in _getkey(c, :formula, ())]; init=String[])
     (; c.title, c.lines, note=_getkey(c, :note, ""), formula)
 end
 function _wrap(l, room)
@@ -239,8 +257,8 @@ function _flow_text(ids, edges, cards)
     for c in cards
         note = string(_getkey(c, :note, ""))
         push!(out, c.title * (isempty(note) ? "" : " ($note)") * ":")
-        append!(out, "  " .* string.(_getkey(c, :formula, ())))
-        append!(out, "  " .* string.(c.lines))
+        append!(out, "  " .* first.(_card_label.(_getkey(c, :formula, ()))))
+        append!(out, "  " .* first.(_card_label.(c.lines)))
     end
     join(out, "\n")
 end
