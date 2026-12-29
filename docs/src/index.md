@@ -3,11 +3,11 @@
 StateDiagramsSVG lays out a diagram from state and transition statements, then
 renders SVG, TikZ, CeTZ, or a Makie figure. The core renderer has no dependencies.
 
-Install the current release from GitHub:
+Install it with:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/EvoArt/StateDiagramsSVG.jl.git")
+Pkg.add("StateDiagramsSVG")
 ```
 
 ## First diagram
@@ -42,6 +42,15 @@ using StateDiagramsSVG
 flow_diagram([:S => "Susceptible", :I => "Infectious", :R => "Recovered"],
              [(from=:S, to=:I, label="infection"), (from=:I, to=:R, label="recovery"),
               (from=:R, to=:S, label="waning")])
+```
+
+`cards` go below the states, and can hold a formula:
+
+```@example flow
+flow_diagram([:S => "Susceptible", :I => "Infectious"],
+             [(from=:S, to=:I, label="infection"), (from=:I, to=:S, label="recovery")];
+             cards=[(title="infection", formula=["1 - exp(-β * n_inf[t])"], lines=["β ~ Exponential(1)"]),
+                    (title="recovery", formula=["1 - exp(-1 / τ)"], lines=["τ ~ Gamma(2, 5)"])])
 ```
 
 [`graph_diagram`](@ref) draws a directed graph:

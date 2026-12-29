@@ -1,6 +1,7 @@
 # StateDiagramsSVG.jl
 
-[![Documentation](https://img.shields.io/badge/docs-dev-blue.svg)](https://EvoArt.github.io/StateDiagramsSVG.jl/dev/)
+[![Stable docs](https://img.shields.io/badge/docs-stable-blue.svg)](https://EvoArt.github.io/StateDiagramsSVG.jl/stable/)
+[![Dev docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://EvoArt.github.io/StateDiagramsSVG.jl/dev/)
 [![CI](https://github.com/EvoArt/StateDiagramsSVG.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/EvoArt/StateDiagramsSVG.jl/actions/workflows/CI.yml)
 [![Coverage](https://codecov.io/gh/EvoArt/StateDiagramsSVG.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/EvoArt/StateDiagramsSVG.jl)
 
@@ -10,7 +11,7 @@ CeTZ for Typst, or a Makie figure. The core package has no dependencies.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/EvoArt/StateDiagramsSVG.jl.git")
+Pkg.add("StateDiagramsSVG")
 ```
 
 ```julia
@@ -47,7 +48,7 @@ supports it.
 
 Load `CairoMakie`, `GLMakie`, or another Makie backend to call
 `makiefigure(d)` or draw into an existing axis with `makieplot!(axis, d)`.
-See the [backend guide](https://EvoArt.github.io/StateDiagramsSVG.jl/dev/backends/)
-and [API reference](https://EvoArt.github.io/StateDiagramsSVG.jl/dev/api/).
+See the [backend guide](https://EvoArt.github.io/StateDiagramsSVG.jl/stable/backends/)
+and [API reference](https://EvoArt.github.io/StateDiagramsSVG.jl/stable/api/).
 
 The coordinate drawing functions remain available for custom layouts.
