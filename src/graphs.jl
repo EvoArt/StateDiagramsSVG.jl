@@ -38,7 +38,8 @@ arrow, one that skips states goes over the top, and one that goes back runs unde
 Transitions into `sink`, a state id, share one line along the bottom.
 
 Each of `cards` is a NamedTuple `(title, lines)`, optionally with `note`, drawn in columns
-below the states.
+below the states. With `formula`, a vector of lines, the cards take the full width: formulas on
+the left, wrapped if they are long and indented as they are given, and `lines` on the right.
 
 ```julia
 flow_diagram([:S => "Susceptible", :I => "Infectious"],
@@ -80,7 +81,8 @@ function flow_diagram(states, transitions; title="State transition model", subti
                                              _textwidth(_plain(e.detail), 15)))
     end
     left = accumulate(+, [70.0; [cardw[i] + gap[i] for i in 1:(n - 1)]])
-    width = max(700.0, left[end] + cardw[end] + 70, 160 + _textwidth(title, 26; bold=true) + _textwidth(subtitle, 16))
+    wide = any(c -> !isempty(_getkey(c, :formula, ())), cards)
+    width = max(wide ? 1140.0 : 700.0, left[end] + cardw[end] + 70, 160 + _textwidth(title, 26; bold=true) + _textwidth(subtitle, 16))
 
     above, n_above = _levels(over, span)
     below, n_below = _levels(under, span)
@@ -88,8 +90,9 @@ function flow_diagram(states, transitions; title="State transition model", subti
     cardh = 96.0
     base = top + cardh
     bus = base + 34 + 46n_below
-    ncols = max(1, floor(Int, (width - 140 + 18) / 398))
-    cardlines = [length(c.lines) for c in cards]
+    ncols = wide ? 1 : max(1, floor(Int, (width - 140 + 18) / 398))
+    cards = wide ? [_wide_card(c, width - 140) for c in cards] : cards
+    cardlines = [max(length(c.lines), length(_getkey(c, :formula, ()))) for c in cards]
     cardtop = isempty(into_sink) ? base + 30 + 46n_below : bus + 52
     rows = [i:min(i + ncols - 1, length(cards)) for i in 1:ncols:length(cards)]
     rowh = [62.0 + 23maximum(cardlines[r]) for r in rows]
@@ -196,10 +199,38 @@ function _card!(d, x, y, w, h, card, i)
     text!(d, x + 18, y + 25, card.title; size=17, color=_ACCENTS[i], bold=true)
     note = string(_getkey(card, :note, ""))
     isempty(note) || text!(d, x + w - 18, y + 25, note; size=14, color=_MUTED, anchor=:end)
-    room = floor(Int, (w - 36) / (0.54 * 15))
-    for (j, l) in enumerate(card.lines)
-        text!(d, x + 18, y + 31 + 23j, _clip(string(l), room); size=15, color=_INK)
+    formula = _getkey(card, :formula, ())
+    for (j, l) in enumerate(formula)
+        indent = length(l) - length(lstrip(l))
+        text!(d, x + 18 + 5indent, y + 31 + 23j, lstrip(l); size=15, color=_INK)
     end
+    at = isempty(formula) ? 18.0 : _FORMULA_SHARE * w
+    isempty(formula) || isempty(card.lines) ||
+        line!(d, x + at - 14, y + 44, x + at - 14, y + h - 16; stroke=_RULE, width=1.5)
+    room = floor(Int, (w - at - 18) / (0.5 * 15))
+    for (j, l) in enumerate(card.lines)
+        text!(d, x + at, y + 31 + 23j, _clip(string(l), room); size=15, color=isempty(formula) ? _INK : _MUTED)
+    end
+end
+
+const _FORMULA_SHARE = 0.6
+# The same card with its formula broken into lines that fit.
+function _wide_card(c, w)
+    room = floor(Int, (_FORMULA_SHARE * w - 36) / (0.5 * 15))
+    formula = reduce(vcat, [_wrap(string(l), room) for l in _getkey(c, :formula, ())]; init=String[])
+    (; c.title, c.lines, note=_getkey(c, :note, ""), formula)
+end
+function _wrap(l, room)
+    out = String[]
+    indent = " "^(length(l) - length(lstrip(l)))
+    while length(l) > room
+        chars = collect(l)
+        at = findlast(i -> chars[i] == ' ' && i > length(indent) + 8, 1:room)
+        at === nothing && break
+        push!(out, String(chars[1:(at - 1)]))
+        l = indent * " "^8 * String(chars[(at + 1):end])
+    end
+    push!(out, l)
 end
 
 function _flow_text(ids, edges, cards)
@@ -208,6 +239,7 @@ function _flow_text(ids, edges, cards)
     for c in cards
         note = string(_getkey(c, :note, ""))
         push!(out, c.title * (isempty(note) ? "" : " ($note)") * ":")
+        append!(out, "  " .* string.(_getkey(c, :formula, ())))
         append!(out, "  " .* string.(c.lines))
     end
     join(out, "\n")

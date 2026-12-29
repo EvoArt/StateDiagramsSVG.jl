@@ -43,6 +43,13 @@ end
     moves = [(from=:S, to=:E, label="infection", detail="coupled"), (from=:E, to=:I, label="progression"),
              (from=:S, to=:I, label="fast"), (from=:I, to=:S, label="recovery", dashed=true),
              (from=:I, to=:I, label="stay"), (from=:S, to=:D, label="death"), (from=:I, to=:D, label="death")]
+    long = "    rate = " * join(["term$k" for k in 1:40], " + ")
+    d = flow_diagram(states, moves; cards=[(title="infection", lines=["β ~ prior"], formula=["g = 1", long]),
+                                           (title="other", lines=["γ ~ prior"])])
+    @test d.width >= 1140 && occursin("β ~ prior", svg(d)) && occursin("term40", svg(d)) && occursin("γ ~ prior", svg(d))
+    @test StateDiagramsSVG._wrap("  aa bb", 80) == ["  aa bb"]
+    @test all(l -> length(l) <= 60, StateDiagramsSVG._wrap(long, 60)) && !endswith(svg(d), "…")
+    @test join(strip.(StateDiagramsSVG._wrap(long, 60)), " ") == strip(long)
     d = flow_diagram(states, moves; sink=:D, title="SEID", cards=[(title="infection", lines=["β < 1"])])
     s = svg(d)
     for word in ("Susceptible", "progression", "recovery", "fast", "stay", "β &lt; 1")
