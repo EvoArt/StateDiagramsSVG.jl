@@ -39,6 +39,12 @@ Only use trusted TeX input. Optional `entry:`, `note:`, and `section` statements
 add annotations. Multiple sources can share a transition, as in
 `D, R -> P: publish | p`.
 
+Two functions take vectors in place of text. `flow_diagram(states, transitions)`
+draws any number of states with transitions in any direction, and
+`graph_diagram(nodes, edges)` draws a directed graph, e.g. of the variables in a
+statistical model. `visualize_model(model)` draws a model from a package that
+supports it.
+
 Load `CairoMakie`, `GLMakie`, or another Makie backend to call
 `makiefigure(d)` or draw into an existing axis with `makieplot!(axis, d)`.
 See the [backend guide](https://EvoArt.github.io/StateDiagramsSVG.jl/dev/backends/)

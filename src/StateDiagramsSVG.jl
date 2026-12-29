@@ -2,7 +2,7 @@ module StateDiagramsSVG
 
 export Diagram, rect!, circle!, path!, line!, text!, arrow!, state_card!
 export svg, save_svg, tikz, save_tikz, cetz, save_cetz, makiefigure, makieplot!
-export state_diagram
+export state_diagram, flow_diagram, graph_diagram, visualize_model
 
 abstract type Primitive end
 struct RectPrim <: Primitive
@@ -197,5 +197,6 @@ include("geometry.jl")
 include("tikz.jl")
 include("cetz.jl")
 include("highlevel.jl")
+include("graphs.jl")
 
 end

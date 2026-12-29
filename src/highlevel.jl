@@ -3,8 +3,8 @@
 
 Lay out a state model written in a line-based language (`#` starts a comment):
 
-    state A: Name                       # at most five main states, left to right
-    A -> B: event | probability         # must follow declaration order
+    state A: Name                       # left to right
+    A -> B: event | probability
     A, B -> C: event | probability      # shared destination, drawn as a bus
     entry: text
     note: text
@@ -13,6 +13,10 @@ Lay out a state model written in a line-based language (`#` starts a comment):
 Any label may carry a TeX form after ` ~ `, e.g. `s p_SE ~ $s p_{\mathrm{SE}}$`;
 [`tikz`](@ref) uses it verbatim, other backends the plain form. TeX is not
 escaped: use trusted input. Throws `ArgumentError` on invalid input.
+
+With more than five main states, or a transition that goes back or skips a state, the
+diagram is drawn by [`flow_diagram`](@ref) instead, the sections as cards, and `width` is
+not used.
 """
 function state_diagram(source::AbstractString; title="State transition model",
                        subtitle="", width::Integer=1200)
@@ -80,7 +84,13 @@ function _render_state_model(states, edges, sections, entry, note, title, subtit
     sinkid = isnothing(shared) ? nothing : states[shared].first
     main = isnothing(sinkid) ? states : filter(p -> p.first != sinkid, states)
     n = length(main)
-    n <= 5 || throw(ArgumentError("at most five main states fit on one row"))
+    place = Dict(p.first => i for (i, p) in enumerate(main))
+    if n > 5 || any(e -> e.to != sinkid && place[e.to] != place[e.from] + 1, edges)
+        cards = NamedTuple[(title=s.title, lines=[_plain(p) for p in s.parts]) for s in sections]
+        isempty(entry) || pushfirst!(cards, (title="Entry", lines=[_plain(entry)]))
+        return flow_diagram(states, [(from=e.from, to=e.to, label=e.event, detail=e.probability) for e in edges];
+                            title, subtitle=isempty(subtitle) ? _plain(note) : subtitle, sink=sinkid, cards)
+    end
     panelrows = count(s -> s.wide, sections) + cld(count(s -> !s.wide, sections), 2)
     height = 390 + 112 * panelrows + (isempty(sections) ? 0 : 20)
     d = Diagram(width, height; title, description="State transition diagram: " *
@@ -113,7 +123,6 @@ function _render_state_model(states, edges, sections, entry, note, title, subtit
     normal = filter(e -> e.to != sinkid, edges)
     for e in normal
         x1, y1 = positions[e.from]; x2, y2 = positions[e.to]
-        x2 > x1 || throw(ArgumentError("transitions must follow state declaration order"))
         gap1 = x1+100; gap2 = x2-100
         gap2-gap1 > 30 || throw(ArgumentError("too many states for labelled transitions"))
         arrow!(d, gap1+8, y1, gap2-8, y2; color=colours[mod1(findfirst(==(e.from), first.(main)), length(colours))], width=5.2, head=13)

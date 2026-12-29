@@ -31,6 +31,29 @@ nothing
 
 ![Document workflow](assets/workflow.svg)
 
+## States in any order, and graphs
+
+A diagram that loops back or skips a state is drawn by [`flow_diagram`](@ref), which
+can also be called with vectors:
+
+```@example flow
+using StateDiagramsSVG
+
+flow_diagram([:S => "Susceptible", :I => "Infectious", :R => "Recovered"],
+             [(from=:S, to=:I, label="infection"), (from=:I, to=:R, label="recovery"),
+              (from=:R, to=:S, label="waning")])
+```
+
+[`graph_diagram`](@ref) draws a directed graph:
+
+```@example flow
+graph_diagram([(id=:mu, label="μ", detail="Normal(0, 1)"), (id=:x, label="x", kind=:data),
+               (id=:y, label="y", detail="Normal(μ + x, 1)", kind=:observed)],
+              [:mu => :y, :x => :y])
+```
+
+## Panels and labels
+
 Add an `entry:` or `note:` line for context. Use
 `section NAME [wide]: text | detail` for an explanatory panel. A label can have
 a TeX alternative after ` ~ `, which the TikZ backend uses verbatim. See

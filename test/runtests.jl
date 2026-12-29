@@ -38,6 +38,55 @@ end
     @test_throws ArgumentError state_diagram("state A: Active\nA -> X: stop | p")
 end
 
+@testset "states in any order" begin
+    states = [:S => "Susceptible", :E => "Exposed", :D => "Dead", :I => "Infectious"]
+    moves = [(from=:S, to=:E, label="infection", detail="coupled"), (from=:E, to=:I, label="progression"),
+             (from=:S, to=:I, label="fast"), (from=:I, to=:S, label="recovery", dashed=true),
+             (from=:I, to=:I, label="stay"), (from=:S, to=:D, label="death"), (from=:I, to=:D, label="death")]
+    d = flow_diagram(states, moves; sink=:D, title="SEID", cards=[(title="infection", lines=["β < 1"])])
+    s = svg(d)
+    for word in ("Susceptible", "progression", "recovery", "fast", "stay", "β &lt; 1")
+        @test occursin(word, s)
+    end
+    @test count("death", split(s, "</desc>")[2]) == 1        # one line for all of them
+    @test occursin("I -> S: recovery", sprint(show, MIME("text/plain"), d))
+    @test occursin("tikzpicture", tikz(d)) && occursin("cetz.canvas", cetz(d))
+    @test_throws ArgumentError flow_diagram(states, [(from=:S, to=:X, label="")])
+    @test_throws ArgumentError flow_diagram(states, moves; sink=:X)
+
+    # arcs that overlap are at different heights
+    levels, n = StateDiagramsSVG._levels([(1, 3), (1, 4), (4, 6)], identity)
+    @test n == 2 && levels[1] != levels[2]
+
+    # the text language takes them too
+    loop = state_diagram("state S: Sus\nstate I: Inf\nS -> I: inf | p\nI -> S: rec | q\nsection A: x | y")
+    @test occursin("rec q", svg(loop))
+    many = state_diagram(join(["state A$i: a" for i in 1:7], "\n") * "\nA1 -> A2: go | p")
+    @test occursin("A7", svg(many))
+end
+
+@testset "graph of nodes" begin
+    nodes = [(id=:mu, label="μ", detail="Normal(0, 1)"), (id=:s, label="σ"), (id=:x, label="x", kind=:data),
+             (id=:z, label="z", kind=:latent), (id=:y, label="y", kind=:observed), (id=:t, label="t", kind=:term)]
+    d = graph_diagram(nodes, [:mu => :z, :s => :z, :z => :y, :x => :y, :s => :y, :s => :t])
+    @test occursin("y  <- z, x, σ", d.description)
+    @test occursin("Normal(0, 1)", svg(d))
+    @test occursin("tikzpicture", tikz(d)) && occursin("cetz.canvas", cetz(d))
+    @test_throws ArgumentError graph_diagram(nodes, [:mu => :z, :z => :mu])
+    @test_throws ArgumentError graph_diagram(nodes, [:mu => :q])
+    @test_throws ArgumentError graph_diagram([(id=:a, label="a", kind=:odd)], [])
+
+    # rows: below every parent, no more than `per_row`, no overlaps
+    links = [(i, 21) for i in 1:20]
+    layer = StateDiagramsSVG._split_rows(StateDiagramsSVG._layers(21, links), links, 6)
+    @test all(layer[a] < layer[b] for (a, b) in links)
+    @test maximum(count(==(r), layer) for r in layer) <= 6
+    rows, w = [[1, 2, 3], [4]], fill(100.0, 4)
+    x = StateDiagramsSVG._place(rows, w, [(1, 4), (2, 4), (3, 4)])
+    @test x[2] - x[1] >= 124 && x[3] - x[2] >= 124
+    @test x[4] ≈ x[2]
+end
+
 @testset "Makie extension" begin
     d = Diagram(180, 100)
     rect!(d, 10, 10, 50, 40; radius = 8, fill = "#eef7f9", stroke = "#2879a0")
